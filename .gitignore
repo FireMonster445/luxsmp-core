@@ -1,0 +1,9 @@
+.gradle/
+build/
+.tools/
+run/
+libs/*.jar
+!libs/.gitkeep
+*.log
+.idea/
+*.iml

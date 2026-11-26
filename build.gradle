@@ -1,0 +1,73 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	maven {
+		name = 'Nucleoid (Polymer)'
+		url = 'https://maven.nucleoid.xyz/'
+	}
+	mavenCentral()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Polymer is already installed on the LuxSMP server; compile against it but never bundle it.
+	compileOnly "eu.pb4:polymer-core:${project.polymer_version}"
+	compileOnly "eu.pb4:polymer-blocks:${project.polymer_version}"
+	compileOnly "eu.pb4:polymer-resource-pack:${project.polymer_version}"
+
+	// EconomyCraft 1.10.0_26.3 (the version installed on LuxSMP) ships API v1 in its main jar.
+	// Declared compile-only: EconomyCraft is provided by the server and is not redistributed.
+	compileOnly files('libs/economycraft-fabric-1.10.0_26.3.jar')
+
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def props = [version: project.version, minecraft_version: project.minecraft_version]
+	inputs.properties props
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 25
+	options.encoding = 'UTF-8'
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+test {
+	useJUnitPlatform()
+}
+
+// Forward console input so the Fabric server console (and /stop) works from the terminal.
+tasks.named('runServer') {
+	standardInput = System.in
+}
+
+jar {
+	def projectName = project.name
+	inputs.property 'projectName', projectName
+	from('LICENSE') {
+		rename { "${it}_${projectName}" }
+	}
+}
