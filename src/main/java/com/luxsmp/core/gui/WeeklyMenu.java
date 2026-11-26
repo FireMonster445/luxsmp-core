@@ -52,7 +52,7 @@ public final class WeeklyMenu extends LuxMenu {
 
 		label(SERVER_SHOP, "minecraft:gold_ingot",
 				farming ? Text.gold("Server Shop") : Text.red("Server Shop (locked)"),
-				Text.gray("EconomyCraft's /eco shop"),
+				Text.gray("EconomyCraft's /shop"),
 				farming ? Text.green("Open during Farming Week")
 						: Text.gray("Requires Farming Week"));
 

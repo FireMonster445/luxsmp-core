@@ -3,6 +3,7 @@ package com.luxsmp.core.gui;
 import com.luxsmp.core.LuxSmpCore;
 import com.luxsmp.core.market.MarketMenu;
 import com.luxsmp.core.util.Text;
+import com.luxsmp.core.week.ShopGate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +51,7 @@ public final class MainMenu extends LuxMenu {
 				Text.gray("and XP multipliers"),
 				Text.yellow("Click to manage"));
 		label(SERVER_SHOP, "minecraft:gold_ingot", Text.gold("Server Shop"),
-				Text.gray("Open EconomyCraft's /eco menu"),
+				Text.gray("Open EconomyCraft's /shop"),
 				Text.gray("Buy and sell items with your balance"),
 				Text.yellow("Click to open"));
 		label(COSMETICS, "minecraft:name_tag", Text.gold("Cosmetics"),
@@ -79,23 +80,22 @@ public final class MainMenu extends LuxMenu {
 				Text.yellow("Click to open"));
 	}
 
-	/** Opens EconomyCraft's shop for the player; only during Farming Week. */
+	/** Opens EconomyCraft's /shop for the player; only during Farming Week. */
 	static void openServerShop(ServerPlayer player) {
-		if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
-			player.sendSystemMessage(Text.red("The server shop is only open during Farming Week."));
+		if (ShopGate.blocked(player)) {
 			return;
 		}
 		var server = player.level().getServer();
 		if (server == null) {
 			return;
 		}
-		if (server.getCommands().getDispatcher().getRoot().getChild("eco") == null) {
-			player.sendSystemMessage(Text.red("EconomyCraft's server shop is not available."));
+		if (server.getCommands().getDispatcher().getRoot().getChild("shop") == null) {
+			player.sendSystemMessage(Text.red("EconomyCraft's /shop is not available."));
 			return;
 		}
 		try {
 			player.closeContainer();
-			server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "eco");
+			server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "shop");
 		} catch (RuntimeException exception) {
 			LuxSmpCore.LOGGER.error("Could not open EconomyCraft's server shop", exception);
 			player.sendSystemMessage(Text.red("The server shop could not be opened."));

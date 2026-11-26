@@ -1,0 +1,11 @@
+{
+	"required": false,
+	"package": "com.luxsmp.core.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"ShopUiMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

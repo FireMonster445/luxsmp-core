@@ -381,6 +381,9 @@ public final class LuxCommand {
 		}
 		LuxSmpCore.week.activate(mode, actorName(source));
 		broadcast(source, LuxSmpCore.week.mode(), previous);
+		if (LuxSmpCore.announcements != null) {
+			LuxSmpCore.announcements.announceAll(source.getServer());
+		}
 		source.sendSuccess(() -> Text.green(mode.displayName() + " activated."), true);
 		return 1;
 	}

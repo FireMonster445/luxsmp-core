@@ -6,8 +6,9 @@ import java.util.Locale;
 public enum WeeklyMode {
 	NONE("none", "No Weekly Mode", "Weekly mode features are closed.", "minecraft:clock"),
 	FARMING("farming", "Farming Week",
-			"Black Market, machine purchases and the server shop are open.", "minecraft:wheat"),
-	PVP("pvp", "PvP Week", "Bounties and duels are open.", "minecraft:iron_sword");
+			"Black Market, machine purchases and /shop are open.", "minecraft:wheat"),
+	PVP("pvp", "PvP Week", "Bounties and duels are open; /shop is closed.",
+			"minecraft:iron_sword");
 
 	private final String id;
 	private final String displayName;

@@ -112,13 +112,32 @@ Switching from PvP Week to another mode cancels running duels and refunds both s
 | Mode | What it opens |
 |---|---|
 | `none` | No weekly features. Existing machines stay manageable; all markets are closed. |
-| `farming` | Black Market, machine purchases and EconomyCraft's server shop |
+| `farming` | Black Market, machine purchases and EconomyCraft's `/shop` |
 | `pvp` | Bounties and player duels |
 
 Gating is enforced by the manager and the screens, not by hiding buttons: the Black Market
-screen, every market purchase, every machine purchase and the `/eco` server shop all refuse
+screen, every market purchase, every machine purchase and the `/shop` server shop all refuse
 to run outside Farming Week, and bounty and duel actions refuse to run outside PvP Week.
 Existing machines, market stock, balances and player data are never reset by a mode change.
+
+`/shop` is EconomyCraft's **server shop**; `/eco` is its economy hub (balance, transactions,
+leaderboards) and stays open in every mode. EconomyCraft's hub also has its own Shop button
+that never goes through a command, so the gate closes the shop screens themselves as well as
+the command.
+
+**Join banner.** One second after joining, the active mode is drawn in the middle of the
+screen: `FARMING WEEK` with `Open: Black Market, Machines & /shop | Closed: Bounties & Duels`,
+or `PVP WEEK` with `Open: Bounties & Duels | Closed: Markets & /shop`. Farming Week plays an
+experience orb pickup, PvP Week plays an anvil landing. Switching modes replays the banner for
+everybody online; with no mode active no banner is shown.
+
+**Bounty name tags.** During PvP Week every player with a bounty carries a floating
+`Bounty <amount>` label just above their name tag, updated when the bounty changes and removed
+when it is paid, when they leave or when the mode changes. Vanilla cannot rewrite another
+player's name tag, so each label is an invisible, silent, invulnerable armour stand that
+follows its player. The stand sits inside the player's own hitbox, so it is made unpickable:
+attacks and right-clicks aimed at the player pass straight through it as if it were not
+there. Labels left behind by a crash are removed on the next start.
 
 ### Bounties (PvP Week)
 
@@ -266,7 +285,9 @@ All money operations go through EconomyCraft's official Developer API v1:
 when configured. Every successful mutation is written to `transactions.jsonl`. There is no
 second currency, no balance cache and no direct file access to EconomyCraft's data.
 - The main menu's **Server Shop** button closes the LuxSMP menu and runs EconomyCraft's
-  `/eco` command for that player, opening EconomyCraft's own shop GUI.
+  `/shop` command for that player, opening EconomyCraft's own shop GUI. It is refused outside
+  Farming Week, and during PvP Week it answers
+  `The server shop is closed during PvP Week. Come back next week.`
 
 ---
 
@@ -424,8 +445,8 @@ On 2026-11-03, with the pinned toolchain above:
 - `/lux admin reload` (RCON, console source) returned `LuxSMP configuration reloaded.`
   The legacy machine config migrated from `ratePerHour` to `ratePerMinute` and preserved
   throughput (12/h became 0.2/min).
-- `help eco` listed `/eco [menu]`, confirming the command that the main-menu Server Shop
-  button dispatches exists on this EconomyCraft build.
+- `help eco` listed `/eco [menu]`, confirming EconomyCraft's economy hub; the server shop
+  itself is the separate `/shop` command that the main-menu Server Shop button dispatches.
 - `help lux` listed the complete command tree; console `/lux` correctly answered
   `A player is required to run this command here`.
 - Machine math is covered by unit tests (credited production on a per-minute basis, storage
@@ -462,6 +483,30 @@ real clients, and no live kill/bounty claim, duel wager, prize payout or refund 
 with two players. Those flows are covered by code review and state-machine tests, not by an
 end-to-end run, so smoke-test them on a staging server before rollout.
 
+### Shop gate, join banner and bounty labels (2026-11-26)
+
+- `gradle build` — **BUILD SUCCESSFUL**, 22 tests, 0 failures.
+- `/shop` from the server console with **PvP Week** active answered
+  `The server shop is closed during PvP Week. Come back next week.` With **Farming Week**
+  active the same command reached EconomyCraft and answered
+  `A player is required to run this command here`, which proves the gate opens again.
+- The EconomyCraft mixin was confirmed applied, not merely loaded: the transformed
+  `ShopUi` class contains three injected `ShopGate.blocked(...)` checks — one in each of
+  `open(ServerPlayer, EconomyManager)`, `open(ServerPlayer, EconomyManager, String)` and
+  `openSearch(ServerPlayer, EconomyManager, String)` — so the Shop button inside `/eco` is
+  closed as well as the command.
+- Full start/stop cycle with no Mixin errors and no exceptions; the leftover-label sweep ran
+  across all three dimensions and found nothing to remove.
+- The bounty-label pick mixin was confirmed applied, not merely loaded: with
+  `-Dmixin.debug.export=true` the transformed `Entity#isPickable` calls the injected handler,
+  which returns `false` for an `ArmorStand` tagged `luxsmp_bounty_label`, so a label can never be
+  the crosshair target of a player's attack or right-click.
+
+**Not executed:** the join banner, its farming/pvp sounds and the floating bounty label were
+not seen on a client (no Minecraft client or second account in this environment). The packets
+and entities are built from APIs the server already uses and the server ran a complete
+start/stop cycle without errors, but the visual result still needs a look on staging.
+
 ---
 
 ## Known limitations
@@ -491,8 +536,11 @@ end-to-end run, so smoke-test them on a staging server before rollout.
 - **Crate blocks have no BlockEntity.** Breaking a crate returns the block item to a player;
   explosions/pistons can destroy it without a drop. An open spin screen is cancelled by a
   restart or disconnect and leaves the block in place.
-- **The Server Shop button needs EconomyCraft's `/eco` command.** If another plugin removes
-  or overrides that command, the button reports that the shop is unavailable.
+- **The server shop is EconomyCraft's `/shop` command.** If another plugin removes or
+  overrides it, the button reports that the shop is unavailable. The gateway that closes
+  EconomyCraft's shop screens is a mixin in an optional configuration, so a server without
+  EconomyCraft still boots; on a build where that mixin cannot apply, `/shop` is still refused
+  by the command gate, but EconomyCraft's own Shop button inside `/eco` would not be.
 - **XP Mixin** modifies `Player.giveExperiencePoints`; another mod that also modifies the same
   method can conflict or stack unexpectedly.
 - **GUI flows were not click-tested** in this environment; see the verification notes above.
@@ -507,3 +555,9 @@ end-to-end run, so smoke-test them on a staging server before rollout.
   mode on open and after every click; reopen `/lux` to see a new mode immediately.
 - **Bounty leaderboard is name-based.** It uses the last name stored for each player, so it can
   show an old name until that player next joins.
+- **Bounty labels are entities.** Each floating label is an invisible armour stand, because a
+  vanilla server cannot rewrite another player's name tag. It has no visible model, cannot be
+  damaged and is never pickable, so it never takes that player's attacks or clicks, but it is a
+  real entity: `/kill @e`, entity-clearing plugins or other mods that remove entities will delete
+  labels, and they reappear on the next tick. Labels are also saved with the
+  world for the instant before shutdown removes them, which is why they are swept at start.

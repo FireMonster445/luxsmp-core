@@ -20,6 +20,8 @@ import com.luxsmp.core.storage.DataManager;
 import com.luxsmp.core.util.Delivery;
 import com.luxsmp.core.util.Text;
 import com.luxsmp.core.week.BountyManager;
+import com.luxsmp.core.week.BountyTags;
+import com.luxsmp.core.week.WeeklyAnnouncer;
 import com.luxsmp.core.week.WeeklyManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -63,6 +65,8 @@ public final class LuxSmpCore implements ModInitializer {
 	public static WeeklyManager week;
 	public static BountyManager bounties;
 	public static DuelManager duels;
+	public static WeeklyAnnouncer announcements;
+	public static BountyTags bountyTags;
 
 	private static boolean eventsRegistered;
 	private static int deliveryTick;
@@ -94,6 +98,8 @@ public final class LuxSmpCore implements ModInitializer {
 		week = new WeeklyManager(data, LOGGER);
 		bounties = new BountyManager(data, economy, LOGGER, () -> config);
 		duels = new DuelManager(data, economy, LOGGER, () -> config);
+		announcements = new WeeklyAnnouncer();
+		bountyTags = new BountyTags();
 
 		registerServerEvents();
 		registerInteractionEvents();
@@ -120,6 +126,12 @@ public final class LuxSmpCore implements ModInitializer {
 			} catch (RuntimeException exception) {
 				LOGGER.error("Failed to flush LuxSMP data during shutdown", exception);
 			}
+			if (bountyTags != null) {
+				bountyTags.clear();
+			}
+			if (announcements != null) {
+				announcements.clear();
+			}
 		});
 		ServerTickEvents.END_SERVER_TICK.register(this::onServerTick);
 
@@ -128,6 +140,9 @@ public final class LuxSmpCore implements ModInitializer {
 				Delivery.deliverPending(player);
 				lootBoxes.migrateStoredCrates(player);
 				cosmetics.onJoin(player);
+				if (announcements != null) {
+					announcements.schedule(player);
+				}
 			} catch (RuntimeException exception) {
 				LOGGER.error("Join tasks failed for {}", player.getGameProfile().name(), exception);
 			}
@@ -137,6 +152,9 @@ public final class LuxSmpCore implements ModInitializer {
 				cosmetics.onQuit(handler.player);
 				if (duels != null) {
 					duels.onDisconnect(handler.player);
+				}
+				if (bountyTags != null) {
+					bountyTags.remove(handler.player.getUUID());
 				}
 			} catch (RuntimeException exception) {
 				LOGGER.warn("Disconnect tasks failed", exception);
@@ -148,6 +166,7 @@ public final class LuxSmpCore implements ModInitializer {
 		try {
 			data.init(server);
 			week.load();
+			BountyTags.sweep(server);
 			machines.load();
 			economy.init(server, config.economy);
 			market.init();
@@ -164,6 +183,8 @@ public final class LuxSmpCore implements ModInitializer {
 			CrateSpinMenu.tickAll(server);
 			production.tick(server);
 			duels.tick(server);
+			announcements.tick(server);
+			bountyTags.tick(server);
 			data.tick(config.general.autosaveSeconds, server);
 			int ticks = server.getTickCount();
 			if (ticks % 20 == 0) {
