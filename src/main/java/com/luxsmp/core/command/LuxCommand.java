@@ -6,6 +6,7 @@ import com.luxsmp.core.config.LootBoxesConfig;
 import com.luxsmp.core.machine.Machine;
 import com.luxsmp.core.machine.MachineType;
 import com.luxsmp.core.polymer.MachineBlock;
+import com.luxsmp.core.week.WeeklyMode;
 import com.luxsmp.core.polymer.ModRegistry;
 import com.luxsmp.core.player.PlayerData;
 import com.luxsmp.core.util.Delivery;
@@ -68,6 +69,11 @@ public final class LuxCommand {
 			return 1;
 		}));
 		root.then(Commands.literal("sethome").executes(LuxCommand::setHome));
+		root.then(Commands.literal("bounty").executes(context -> {
+			com.luxsmp.core.gui.BountyMenu.open(context.getSource().getPlayerOrException());
+			return 1;
+		}));
+		root.then(duelTree());
 		root.then(Commands.literal("trust")
 				.then(Commands.argument("player", EntityArgument.player())
 						.executes(context -> setTrust(context, true))));
@@ -98,6 +104,8 @@ public final class LuxCommand {
 					denyAdmin(context.getSource());
 					return 0;
 				});
+
+		admin.then(weekTree());
 
 		admin.then(Commands.literal("reload").executes(context -> {
 			if (!requireAdmin(context.getSource())) {
@@ -244,6 +252,182 @@ public final class LuxCommand {
 		return 1;
 	}
 
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> duelTree() {
+		com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> duel =
+				Commands.literal("duel").executes(context -> {
+					com.luxsmp.core.gui.DuelPlayerListMenu.open(context.getSource().getPlayerOrException());
+					return 1;
+				});
+		duel.then(Commands.literal("accept")
+				.then(Commands.argument("player", StringArgumentType.word())
+						.executes(context -> duelAccept(context,
+								StringArgumentType.getString(context, "player")))));
+		duel.then(Commands.literal("decline")
+				.then(Commands.argument("player", StringArgumentType.word())
+						.executes(context -> duelDecline(context,
+								StringArgumentType.getString(context, "player")))));
+		duel.then(Commands.literal("cancel").executes(context -> {
+			ServerPlayer player = context.getSource().getPlayerOrException();
+			com.luxsmp.core.duel.DuelManager.CancelResult result = LuxSmpCore.duels == null
+					? com.luxsmp.core.duel.DuelManager.CancelResult.NO_DUEL
+					: LuxSmpCore.duels.cancelBy(player);
+			switch (result) {
+				case NO_DUEL -> {
+					context.getSource().sendFailure(Text.red("You have no duel or challenge to cancel."));
+					return 0;
+				}
+				case ALREADY_FIGHTING -> {
+					context.getSource().sendFailure(Text.red(
+							"That duel is already ACTIVE. Finish it, or leave and forfeit."));
+					return 0;
+				}
+				default -> {
+					player.sendSystemMessage(Text.green("Duel cancelled. Everything staked was returned."));
+					return 1;
+				}
+			}
+		}));
+		duel.then(Commands.argument("player", EntityArgument.player()).executes(context -> {
+			ServerPlayer player = context.getSource().getPlayerOrException();
+			if (LuxSmpCore.week == null || !LuxSmpCore.week.pvpActive()) {
+				context.getSource().sendFailure(Text.red("Duels only run during PvP Week."));
+				return 0;
+			}
+			ServerPlayer target = EntityArgument.getPlayer(context, "player");
+			if (target.getUUID().equals(player.getUUID())) {
+				context.getSource().sendFailure(Text.red("You cannot duel yourself."));
+				return 0;
+			}
+			com.luxsmp.core.gui.DuelMenu.open(player, target);
+			return 1;
+		}));
+		return duel;
+	}
+
+	private static int duelAccept(CommandContext<CommandSourceStack> context, String challenger)
+			throws CommandSyntaxException {
+		ServerPlayer player = context.getSource().getPlayerOrException();
+		if (LuxSmpCore.week == null || !LuxSmpCore.week.pvpActive()) {
+			context.getSource().sendFailure(Text.red("Duels only run during PvP Week."));
+			return 0;
+		}
+		if (LuxSmpCore.duels == null
+				|| LuxSmpCore.duels.pendingChallenge(player.getUUID(), challenger) == null) {
+			context.getSource().sendFailure(Text.red("No pending challenge from " + challenger + "."));
+			return 0;
+		}
+		com.luxsmp.core.gui.DuelAcceptMenu.open(player, challenger);
+		return 1;
+	}
+
+	private static int duelDecline(CommandContext<CommandSourceStack> context, String challenger)
+			throws CommandSyntaxException {
+		ServerPlayer player = context.getSource().getPlayerOrException();
+		if (LuxSmpCore.duels == null || LuxSmpCore.duels.decline(player, challenger)
+				== com.luxsmp.core.duel.DuelManager.DeclineResult.NO_CHALLENGE) {
+			context.getSource().sendFailure(Text.red("No pending challenge from " + challenger + "."));
+			return 0;
+		}
+		player.sendSystemMessage(Text.gray("Duel declined."));
+		return 1;
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> weekTree() {
+		LiteralArgumentBuilder<CommandSourceStack> week = Commands.literal("week")
+				.executes(LuxCommand::weekStatus);
+		week.then(Commands.literal("status").executes(LuxCommand::weekStatus));
+		week.then(Commands.literal("farming")
+				.executes(context -> weekActivate(context, WeeklyMode.FARMING)));
+		week.then(Commands.literal("pvp")
+				.executes(context -> weekActivate(context, WeeklyMode.PVP)));
+		week.then(Commands.literal("stop").executes(LuxCommand::weekStop));
+		return week;
+	}
+
+	private static int weekStatus(CommandContext<CommandSourceStack> context) {
+		CommandSourceStack source = context.getSource();
+		if (!requireAdmin(source)) {
+			return 0;
+		}
+		if (LuxSmpCore.week == null) {
+			source.sendFailure(Text.red("The weekly mode system is not ready."));
+			return 0;
+		}
+		source.sendSuccess(() -> LuxSmpCore.week.statusComponent(), false);
+		WeeklyMode mode = LuxSmpCore.week.mode();
+		if (mode == WeeklyMode.NONE) {
+			source.sendSuccess(() -> Text.gray("Activate one with /lux admin week farming or /lux admin week pvp."), false);
+		} else {
+			source.sendSuccess(() -> Text.gray("Started ").copy().append(Text.white(
+					Text.formatDuration(System.currentTimeMillis() - LuxSmpCore.week.activatedAt()) + " ago")), false);
+			source.sendSuccess(() -> Text.gray("Stop it with /lux admin week stop."), false);
+		}
+		return 1;
+	}
+
+	private static int weekActivate(CommandContext<CommandSourceStack> context, WeeklyMode mode) {
+		CommandSourceStack source = context.getSource();
+		if (!requireAdmin(source)) {
+			return 0;
+		}
+		if (LuxSmpCore.week == null) {
+			source.sendFailure(Text.red("The weekly mode system is not ready."));
+			return 0;
+		}
+		WeeklyMode previous = LuxSmpCore.week.mode();
+		if (previous == mode) {
+			source.sendSuccess(() -> Text.yellow(mode.displayName() + " is already active."), false);
+			return 1;
+		}
+		LuxSmpCore.week.activate(mode, actorName(source));
+		broadcast(source, LuxSmpCore.week.mode(), previous);
+		source.sendSuccess(() -> Text.green(mode.displayName() + " activated."), true);
+		return 1;
+	}
+
+	private static int weekStop(CommandContext<CommandSourceStack> context) {
+		CommandSourceStack source = context.getSource();
+		if (!requireAdmin(source)) {
+			return 0;
+		}
+		if (LuxSmpCore.week == null) {
+			source.sendFailure(Text.red("The weekly mode system is not ready."));
+			return 0;
+		}
+		WeeklyMode previous = LuxSmpCore.week.mode();
+		if (!LuxSmpCore.week.stop(actorName(source))) {
+			source.sendSuccess(() -> Text.yellow("No weekly mode is active."), false);
+			return 1;
+		}
+		broadcast(source, WeeklyMode.NONE, previous);
+		source.sendSuccess(() -> Text.green(previous.displayName() + " stopped."), true);
+		return 1;
+	}
+
+	private static void broadcast(CommandSourceStack source, WeeklyMode mode, WeeklyMode previous) {
+		var server = source.getServer();
+		if (server == null) {
+			return;
+		}
+		if (previous != WeeklyMode.NONE && previous != mode) {
+			server.getPlayerList().broadcastSystemMessage(
+					Text.gold("[LuxSMP] ").copy().append(Text.gray(previous.displayName() + " has ended.")), false);
+		}
+		if (mode == WeeklyMode.NONE) {
+			server.getPlayerList().broadcastSystemMessage(
+					Text.gold("[LuxSMP] ").copy().append(Text.gray("No weekly mode is active.")), false);
+			return;
+		}
+		server.getPlayerList().broadcastSystemMessage(Text.gold("[LuxSMP] ").copy()
+				.append(Text.white(mode.displayName())).copy().append(Text.gray(" is now active — "
+						+ mode.description())), false);
+	}
+
+	private static String actorName(CommandSourceStack source) {
+		return source.getEntity() instanceof ServerPlayer player
+				? player.getGameProfile().name() : "console";
+	}
+
 	private static int setHome(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
 		ServerPlayer player = context.getSource().getPlayerOrException();
 		PlayerData data = LuxSmpCore.data.player(player.getUUID().toString(), player.getGameProfile().name());
@@ -314,7 +498,7 @@ public final class LuxCommand {
 		if (!requireAdmin(source)) {
 			return;
 		}
-		source.sendSuccess(() -> Text.gold("LuxSMP admin commands: reload, give-machine, give-crate, "
+		source.sendSuccess(() -> Text.gold("LuxSMP admin commands: week, reload, give-machine, give-crate, "
 				+ "give-cosmetic, machine-info, remove-machine"), false);
 	}
 

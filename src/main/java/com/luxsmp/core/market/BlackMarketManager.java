@@ -27,6 +27,7 @@ public final class BlackMarketManager {
 		OUT_OF_STOCK,
 		INSUFFICIENT_FUNDS,
 		UNAVAILABLE,
+		MODE_LOCKED,
 		FAILED
 	}
 
@@ -126,6 +127,9 @@ public final class BlackMarketManager {
 	}
 
 	public synchronized Result purchase(ServerPlayer player, String offerId) {
+		if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
+			return Result.MODE_LOCKED;
+		}
 		refreshIfNeeded();
 		OfferState target = null;
 		for (OfferState state : this.offers) {

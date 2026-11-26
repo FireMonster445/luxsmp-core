@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Loads the eight JSON configuration files from {@code config/luxsmp-core/}.
+ * Loads the nine JSON configuration files from {@code config/luxsmp-core/}.
  * Missing files are written with defaults; malformed files are backed up and replaced
  * by defaults so a broken config can never prevent the server from starting.
  */
@@ -37,6 +37,7 @@ public final class LuxConfig {
 	public ConsumablesConfig consumables = new ConsumablesConfig();
 	public CosmeticsConfig cosmetics = new CosmeticsConfig();
 	public LootBoxesConfig lootboxes = new LootBoxesConfig();
+	public WeeklyConfig weekly = new WeeklyConfig();
 
 	private transient Path directory;
 
@@ -60,6 +61,7 @@ public final class LuxConfig {
 		config.consumables = read(directory.resolve("consumables.json"), ConsumablesConfig.class, Defaults.consumables(), logger);
 		config.cosmetics = read(directory.resolve("cosmetics.json"), CosmeticsConfig.class, Defaults.cosmetics(), logger);
 		config.lootboxes = read(directory.resolve("lootboxes.json"), LootBoxesConfig.class, Defaults.lootboxes(), logger);
+		config.weekly = read(directory.resolve("weekly.json"), WeeklyConfig.class, Defaults.weekly(), logger);
 		return config;
 	}
 
@@ -76,6 +78,7 @@ public final class LuxConfig {
 		write(this.directory.resolve("consumables.json"), this.consumables, logger);
 		write(this.directory.resolve("cosmetics.json"), this.cosmetics, logger);
 		write(this.directory.resolve("lootboxes.json"), this.lootboxes, logger);
+		write(this.directory.resolve("weekly.json"), this.weekly, logger);
 	}
 
 	public List<String> validate() {
@@ -88,6 +91,7 @@ public final class LuxConfig {
 		problems.addAll(this.consumables.validate());
 		problems.addAll(this.cosmetics.validate());
 		problems.addAll(this.lootboxes.validate());
+		problems.addAll(this.weekly.validate());
 		return problems;
 	}
 

@@ -28,6 +28,10 @@ public final class MarketMenu extends LuxMenu {
 	}
 
 	public static void open(ServerPlayer player) {
+		if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
+			player.sendSystemMessage(Text.red("The Black Market is only open during Farming Week."));
+			return;
+		}
 		Menus.open(player, Component.literal("Black Market").withStyle(ChatFormatting.GOLD),
 				6, (syncId, p, rows) -> new MarketMenu(syncId, p));
 	}
@@ -91,6 +95,8 @@ public final class MarketMenu extends LuxMenu {
 					: LuxSmpCore.economy.format(state.config().price)) + ")."));
 			case UNAVAILABLE -> this.player.sendSystemMessage(Text.red("The economy is unavailable right now."));
 			case NOT_FOUND -> this.player.sendSystemMessage(Text.red("That offer is no longer available."));
+			case MODE_LOCKED -> this.player.sendSystemMessage(
+					Text.red("The Black Market is only open during Farming Week."));
 			default -> this.player.sendSystemMessage(Text.red("The purchase failed and your money was refunded."));
 		}
 		refresh();

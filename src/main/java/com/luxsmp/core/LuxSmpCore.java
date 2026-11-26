@@ -5,6 +5,7 @@ import com.luxsmp.core.command.LuxCommand;
 import com.luxsmp.core.config.LuxConfig;
 import com.luxsmp.core.consumable.ConsumableManager;
 import com.luxsmp.core.cosmetic.CosmeticManager;
+import com.luxsmp.core.duel.DuelManager;
 import com.luxsmp.core.economy.EconomyManager;
 import com.luxsmp.core.gui.CrateSpinMenu;
 import com.luxsmp.core.lootbox.LootBoxManager;
@@ -18,6 +19,8 @@ import com.luxsmp.core.polymer.ModRegistry;
 import com.luxsmp.core.storage.DataManager;
 import com.luxsmp.core.util.Delivery;
 import com.luxsmp.core.util.Text;
+import com.luxsmp.core.week.BountyManager;
+import com.luxsmp.core.week.WeeklyManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -57,6 +60,9 @@ public final class LuxSmpCore implements ModInitializer {
 	public static ConsumableManager consumables;
 	public static CosmeticManager cosmetics;
 	public static LootBoxManager lootBoxes;
+	public static WeeklyManager week;
+	public static BountyManager bounties;
+	public static DuelManager duels;
 
 	private static boolean eventsRegistered;
 	private static int deliveryTick;
@@ -85,6 +91,9 @@ public final class LuxSmpCore implements ModInitializer {
 		consumables = new ConsumableManager(data, LOGGER, () -> config);
 		cosmetics = new CosmeticManager(data, LOGGER, () -> config);
 		lootBoxes = new LootBoxManager(data, economy, LOGGER, () -> config);
+		week = new WeeklyManager(data, LOGGER);
+		bounties = new BountyManager(data, economy, LOGGER, () -> config);
+		duels = new DuelManager(data, economy, LOGGER, () -> config);
 
 		registerServerEvents();
 		registerInteractionEvents();
@@ -126,6 +135,9 @@ public final class LuxSmpCore implements ModInitializer {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			try {
 				cosmetics.onQuit(handler.player);
+				if (duels != null) {
+					duels.onDisconnect(handler.player);
+				}
 			} catch (RuntimeException exception) {
 				LOGGER.warn("Disconnect tasks failed", exception);
 			}
@@ -135,9 +147,11 @@ public final class LuxSmpCore implements ModInitializer {
 	private void onServerStarting(MinecraftServer server) {
 		try {
 			data.init(server);
+			week.load();
 			machines.load();
 			economy.init(server, config.economy);
 			market.init();
+			duels.load(server);
 			LOGGER.info("LuxSMP Core ready: {} machines, {} market offers, {} cosmetics",
 					machines.all().size(), market.offers().size(), config.cosmetics.cosmetics.size());
 		} catch (RuntimeException exception) {
@@ -149,6 +163,7 @@ public final class LuxSmpCore implements ModInitializer {
 		try {
 			CrateSpinMenu.tickAll(server);
 			production.tick(server);
+			duels.tick(server);
 			data.tick(config.general.autosaveSeconds, server);
 			int ticks = server.getTickCount();
 			if (ticks % 20 == 0) {
@@ -259,6 +274,10 @@ public final class LuxSmpCore implements ModInitializer {
 				}
 				LivingEntity victim = entity;
 				cosmetics.onKill(killer, victim);
+				bounties.onKill(killer, victim);
+				if (victim instanceof ServerPlayer deadPlayer) {
+					duels.onDeath(deadPlayer);
+				}
 				boolean hostile = victim instanceof Monster;
 				if (!config.lootboxes.gameplayDrops.onlyHostileMobs || hostile) {
 					lootBoxes.onMobKill(killer);

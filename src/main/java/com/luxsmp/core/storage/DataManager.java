@@ -33,6 +33,8 @@ public final class DataManager {
 	private JsonStore<Stores.MachineStore> machines;
 	private JsonStore<Stores.PlayerStore> players;
 	private JsonStore<Stores.MarketStore> market;
+	private JsonStore<Stores.WeekStore> week;
+	private JsonStore<Stores.DuelStore> duels;
 	private Path transactionLog;
 	private long lastSaveAt;
 
@@ -53,10 +55,16 @@ public final class DataManager {
 				new Stores.PlayerStore(), this.logger);
 		this.market = new JsonStore<>(root.resolve("market.json"), Stores.MarketStore.class,
 				new Stores.MarketStore(), this.logger);
+		this.week = new JsonStore<>(root.resolve("week.json"), Stores.WeekStore.class,
+				new Stores.WeekStore(), this.logger);
+		this.duels = new JsonStore<>(root.resolve("duels.json"), Stores.DuelStore.class,
+				new Stores.DuelStore(), this.logger);
 		this.transactionLog = root.resolve("transactions.jsonl");
 		this.machines.load();
 		this.players.load();
 		this.market.load();
+		this.week.load();
+		this.duels.load();
 		this.lastSaveAt = System.currentTimeMillis();
 		this.logger.info("LuxSMP data loaded from {}", root);
 	}
@@ -71,6 +79,14 @@ public final class DataManager {
 
 	public Stores.MarketStore market() {
 		return this.market.get();
+	}
+
+	public Stores.WeekStore week() {
+		return this.week.get();
+	}
+
+	public Stores.DuelStore duels() {
+		return this.duels.get();
 	}
 
 	public PlayerData player(String uuid, String name) {
@@ -103,15 +119,26 @@ public final class DataManager {
 	}
 
 	/** Writes every store. Must not be called on the server thread unless shutting down. */
-	public void saveAllBlocking() {
+	public synchronized void saveAllBlocking() {
 		try {
 			this.machines.save();
 			this.players.save();
 			this.market.save();
+			this.week.save();
+			this.duels.save();
 		} catch (RuntimeException exception) {
 			this.logger.error("Unexpected failure while saving LuxSMP data", exception);
 			this.dirty.set(true);
 		}
+	}
+
+	/**
+	 * Writes every store on the calling thread. Used by transactions that must survive a crash
+	 * (bounty claims, duel reservations and payouts).
+	 */
+	public void flushBlocking() {
+		this.saveAllBlocking();
+		this.dirty.set(false);
 	}
 
 	public void appendTransaction(String jsonLine) {

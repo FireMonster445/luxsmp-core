@@ -307,6 +307,50 @@ public final class Defaults {
 		return reward;
 	}
 
+	public static WeeklyConfig weekly() {
+		WeeklyConfig config = new WeeklyConfig();
+		config.bounties.defaultMobBounty = 0L;
+		config.bounties.playerKillBounty = 2_500L;
+		config.bounties.maxBounty = 1_000_000L;
+		config.bounties.playerKillCooldownMinutes = 30;
+		config.bounties.announceGains = true;
+		config.bounties.leaderboardSize = 10;
+		config.bounties.entityValues = new LinkedHashMap<>();
+		config.bounties.entityValues.put("minecraft:zombie", 20L);
+		config.bounties.entityValues.put("minecraft:husk", 20L);
+		config.bounties.entityValues.put("minecraft:drowned", 25L);
+		config.bounties.entityValues.put("minecraft:skeleton", 25L);
+		config.bounties.entityValues.put("minecraft:stray", 30L);
+		config.bounties.entityValues.put("minecraft:spider", 25L);
+		config.bounties.entityValues.put("minecraft:creeper", 60L);
+		config.bounties.entityValues.put("minecraft:enderman", 60L);
+		config.bounties.entityValues.put("minecraft:witch", 70L);
+		config.bounties.entityValues.put("minecraft:piglin_brute", 80L);
+		config.bounties.entityValues.put("minecraft:blaze", 90L);
+		config.bounties.entityValues.put("minecraft:ghast", 90L);
+		config.bounties.entityValues.put("minecraft:elder_guardian", 250L);
+		config.bounties.entityValues.put("minecraft:wither", 1_200L);
+		config.bounties.entityValues.put("minecraft:ender_dragon", 1_500L);
+		config.bounties.entityValues.put("minecraft:warden", 2_000L);
+
+		config.duels.challengeExpirySeconds = 60;
+		config.duels.countdownSeconds = 10;
+		config.duels.maxMoneyWager = 500_000L;
+		config.duels.moneyStep = 1_000L;
+		config.duels.forfeitOnDisconnect = true;
+		config.duels.maxDuelMinutes = 30;
+		config.duels.historyLimit = 100;
+		config.duels.arena.enabled = false;
+		config.duels.arena.world = "minecraft:overworld";
+		config.duels.arena.challengerX = 0.5;
+		config.duels.arena.challengerY = 64.0;
+		config.duels.arena.challengerZ = 0.5;
+		config.duels.arena.targetX = 20.5;
+		config.duels.arena.targetY = 64.0;
+		config.duels.arena.targetZ = 0.5;
+		return config;
+	}
+
 	static Map<String, String> notes() {
 		return new LinkedHashMap<>();
 	}

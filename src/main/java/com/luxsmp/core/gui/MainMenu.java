@@ -16,6 +16,7 @@ public final class MainMenu extends LuxMenu {
 	private static final int SERVER_SHOP = 22;
 	private static final int COSMETICS = 23;
 	private static final int CRATES = 24;
+	private static final int WEEKLY = 25;
 	private static final int PLAYER_INFO = 40;
 
 	private MainMenu(int syncId, ServerPlayer player) {
@@ -35,6 +36,8 @@ public final class MainMenu extends LuxMenu {
 				Text.gray("Server-side machines, markets and cosmetics"),
 				Text.gray("Balance: ").copy().append(Text.green(LuxSmpCore.economy == null
 						? "unavailable" : LuxSmpCore.economy.format(balance))),
+				Text.gray("Weekly mode: ").copy().append(Text.white(LuxSmpCore.week == null
+						? "none" : LuxSmpCore.week.mode().displayName())),
 				Text.darkGray("Everything works with a vanilla client"));
 
 		machinesButton();
@@ -61,6 +64,10 @@ public final class MainMenu extends LuxMenu {
 		label(PLAYER_INFO, "minecraft:book", Text.gold("Player Information"),
 				Text.gray("Your machines, boosts, cosmetics"),
 				Text.gray("and crate collection"));
+		label(WEEKLY, "minecraft:clock", Text.gold("Weekly Mode"),
+				Text.gray("Farming Week opens the markets"),
+				Text.gray("PvP Week opens bounties and duels"),
+				Text.yellow("Click to view"));
 	}
 
 	private void machinesButton() {
@@ -72,21 +79,26 @@ public final class MainMenu extends LuxMenu {
 				Text.yellow("Click to open"));
 	}
 
-	private void openServerShop() {
-		var server = this.player.level().getServer();
+	/** Opens EconomyCraft's shop for the player; only during Farming Week. */
+	static void openServerShop(ServerPlayer player) {
+		if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
+			player.sendSystemMessage(Text.red("The server shop is only open during Farming Week."));
+			return;
+		}
+		var server = player.level().getServer();
 		if (server == null) {
 			return;
 		}
 		if (server.getCommands().getDispatcher().getRoot().getChild("eco") == null) {
-			this.player.sendSystemMessage(Text.red("EconomyCraft's server shop is not available."));
+			player.sendSystemMessage(Text.red("EconomyCraft's server shop is not available."));
 			return;
 		}
 		try {
-			this.player.closeContainer();
-			server.getCommands().performPrefixedCommand(this.player.createCommandSourceStack(), "eco");
+			player.closeContainer();
+			server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "eco");
 		} catch (RuntimeException exception) {
 			LuxSmpCore.LOGGER.error("Could not open EconomyCraft's server shop", exception);
-			this.player.sendSystemMessage(Text.red("The server shop could not be opened."));
+			player.sendSystemMessage(Text.red("The server shop could not be opened."));
 		}
 	}
 
@@ -94,11 +106,19 @@ public final class MainMenu extends LuxMenu {
 	protected void onClick(int slot, int button, boolean shift) {
 		switch (slot) {
 			case MACHINES -> MachineListMenu.open(this.player);
-			case MARKET -> MarketMenu.open(this.player);
+			case MARKET -> {
+				if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
+					this.player.sendSystemMessage(
+							Text.red("The Black Market is only open during Farming Week."));
+					return;
+				}
+				MarketMenu.open(this.player);
+			}
 			case BOOSTS -> BoostsMenu.open(this.player);
-			case SERVER_SHOP -> openServerShop();
+			case SERVER_SHOP -> openServerShop(this.player);
 			case COSMETICS -> CosmeticsMenu.open(this.player);
 			case CRATES -> CratesMenu.open(this.player);
+			case WEEKLY -> WeeklyMenu.open(this.player);
 			case PLAYER_INFO, INFO -> PlayerInfoMenu.open(this.player);
 			default -> {
 			}

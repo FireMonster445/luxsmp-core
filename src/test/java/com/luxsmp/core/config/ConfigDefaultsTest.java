@@ -19,6 +19,7 @@ class ConfigDefaultsTest {
 		assertTrue(Defaults.consumables().validate().isEmpty());
 		assertTrue(Defaults.cosmetics().validate().isEmpty());
 		assertTrue(Defaults.lootboxes().validate().isEmpty());
+		assertTrue(Defaults.weekly().validate().isEmpty());
 	}
 
 	@Test

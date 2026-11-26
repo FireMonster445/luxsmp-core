@@ -104,6 +104,7 @@ public final class MachineListMenu extends LuxMenu {
 		int owned = LuxSmpCore.machines.countOwned(this.player.getUUID());
 		int limit = LuxSmpCore.config.machines.maxMachinesPerPlayer;
 		MachinesConfig.LevelConfig first = typeConfig.level(1);
+		boolean open = LuxSmpCore.week != null && LuxSmpCore.week.farmingActive();
 		ItemStack icon = new ItemStack(ModRegistry.machineItem(type));
 		named(icon, Text.gold(typeConfig.displayName),
 				List.of(
@@ -113,7 +114,8 @@ public final class MachineListMenu extends LuxMenu {
 						Text.gray("Starts at Level I"),
 						Text.gray(String.format("%.1f items/minute, %d storage", first.ratePerMinute, first.storage)),
 						Text.gray("Owned: ").copy().append(Text.white(owned + " / " + limit)),
-						Text.yellow("Click to purchase")));
+						open ? Text.yellow("Click to purchase")
+								: Text.red("Machine purchases need Farming Week")));
 		set(slot, icon);
 	}
 
@@ -138,6 +140,11 @@ public final class MachineListMenu extends LuxMenu {
 		MachineType[] types = MachineType.values();
 		if (slot >= 0 && slot < types.length) {
 			MachineType type = types[slot];
+			if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
+				this.player.sendSystemMessage(
+						Text.red("Machine purchases are only available during Farming Week."));
+				return;
+			}
 			if (shift) {
 				buy(type);
 			} else {
@@ -171,6 +178,11 @@ public final class MachineListMenu extends LuxMenu {
 
 	private void buy(MachineType type) {
 		if (LuxSmpCore.machines == null || LuxSmpCore.economy == null || LuxSmpCore.config == null) {
+			return;
+		}
+		if (LuxSmpCore.week == null || !LuxSmpCore.week.farmingActive()) {
+			this.player.sendSystemMessage(
+					Text.red("Machine purchases are only available during Farming Week."));
 			return;
 		}
 		MachinesConfig.MachineTypeConfig typeConfig = LuxSmpCore.machines.typeConfig(type);

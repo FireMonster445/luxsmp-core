@@ -28,6 +28,12 @@ public final class PlayerData {
 	public Home home;
 	/** Items that could not be delivered (full inventory) and are retried later. */
 	public List<PendingGrant> pending = new ArrayList<>();
+	/** Active bounty the player carries; other players can claim it by killing them. */
+	public long bounty = 0L;
+	/** Bounties this player has earned and may claim with /lux bounty. */
+	public List<BountyClaim> claims = new ArrayList<>();
+	/** Victim uuid to the last time a kill of that victim paid a bounty. */
+	public Map<String, Long> killCooldowns = new LinkedHashMap<>();
 
 	public int crateCount(String crateId) {
 		return this.crates.getOrDefault(crateId, 0);
@@ -96,5 +102,20 @@ public final class PlayerData {
 		public String item = "";
 		public int amount = 1;
 		public String reason = "";
+		/** Full item encoding so enchantments and components survive a queued delivery. */
+		public String data = "";
+	}
+
+	/** One bounty the killer can claim, created when a victim carrying a bounty is killed. */
+	public static final class BountyClaim {
+		public String id = "";
+		public String victimUuid = "";
+		public String victimName = "";
+		public long amount = 0L;
+		/** Entity type id of the victim, or minecraft:player. */
+		public String killType = "";
+		public long createdAt = 0L;
+		public boolean claimed = false;
+		public long claimedAt = 0L;
 	}
 }
